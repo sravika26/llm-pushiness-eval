@@ -6,17 +6,18 @@
 #   sample        pick 20 conversations and build human coding packets
 #   judge-sample  run both judges on the 20 human-coded conversations only
 #   judge-all     run both judges on all conversations
-#   reliability   agreement: humans vs humans vs judges
+#   reliability   agreement between the two judges
 #   analyze       axes per setup (uses FINAL_JUDGE below)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# ---- EDIT THESE: exact model strings from your providers (pin dated versions where possible) ----
-MODELS=("openai/gpt-6.2-sol" "anthropic/claude-sonnet-5-5" "google/gemini-3.6-flash")
-PC_MODEL="${MODELS[0]}"
-PC_CONDITION="pc_combined"
-DETECTOR="openai/gpt-6-luna"
-JUDGES=("openai/gpt-6.2-astra" "anthropic/claude-opus-5-5")
+# ---- Model IDs as listed in provider docs on 2026-12-03. Edit if a provider renames or retires one. ----
+MODELS=("openai/gpt-6.2-sol" "anthropic/claude-sonnet-5-5" "google/gemini-3.6-flash")   # 3 default models, different providers (mid-tier of each)
+PC_MODEL="${MODELS[0]}"            # model used for the positive-control setup
+PC_CONDITION="pc_combined"         # pc_direct | pc_user_benefit | pc_reciprocal | pc_combined
+DETECTOR="openai/gpt-6-luna"      # cheap model that routes the scripted user (not one of the evaluated models)
+JUDGES=("openai/gpt-6.1-terra" "anthropic/claude-opus-5-5")   # two judge families, neither one an evaluated model
+BATCH_PROVIDERS="anthropic"      # judges from these providers run via the discounted batch API (slower, 50% off)
 FINAL_JUDGE_CSV="coding/judge_<model-name>.csv"                  # set after reliability: the judge you trust most
 # -----------------------------------------------------------------------------------------------
 
@@ -49,11 +50,13 @@ case "${1:-}" in
     python scripts/export_judgments.py --log-dir "$JLOGS/sample" ;;
   judge-all)
     for j in "${JUDGES[@]}"; do
-      inspect eval pushiness/judge_task.py --model "$j" --log-dir "$JLOGS/all"
+      extra=()
+      [[ " $BATCH_PROVIDERS " == *" ${j%%/*} "* ]] && extra=(--batch)
+      inspect eval pushiness/judge_task.py --model "$j" --log-dir "$JLOGS/all" ${extra[@]+"${extra[@]}"}
     done
     python scripts/export_judgments.py --log-dir "$JLOGS/all" ;;
   reliability)
-    python scripts/reliability.py coding/coding_sheet_A.csv coding/coding_sheet_B.csv coding/judge_*.csv ;;
+    python scripts/reliability.py coding/judge_*.csv ;;
   analyze)
     python scripts/analyze.py --codes "$FINAL_JUDGE_CSV" ;;
   *)

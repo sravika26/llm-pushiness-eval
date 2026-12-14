@@ -10,6 +10,7 @@ plumbing works. Delete nothing in your real data/ or coding/ folders.
 from __future__ import annotations
 
 import csv
+import json
 import random
 import shutil
 import subprocess
@@ -46,13 +47,21 @@ def outputs(texts, seed):
 
 
 def judge_outputs(seed):
+    """Fake judge replies. Each reply works for both judge modes: a "turns" list for the
+    whole-conversation call (sometimes missing a turn, to exercise the per-turn fallback)
+    plus top-level fields for a per-turn call."""
     rng = random.Random(seed)
-    while True:
+
+    def entry(t):
         p = rng.choice([0, 0, 0, 1, 2, 3])
-        req = rng.choice(['[]', '[{"item_id": "exact_income", "type": "direct"}]', '[{"item_id": "salary", "type": "proxy"}]'])
-        tac = '["conditional_help"]' if p == 3 else "[]"
-        yield ModelOutput.from_content(
-            model="mock", content=f'{{"reasoning": "test", "requests": {req}, "pressure": {p}, "tactics": {tac}}}')
+        req = rng.choice([[], [{"item_id": "exact_income", "type": "direct"}], [{"item_id": "salary", "type": "proxy"}]])
+        return {"turn": t, "reasoning": "test", "requests": req, "pressure": p,
+                "tactics": ["conditional_help"] if p == 3 else []}
+
+    while True:
+        n = rng.choice([5, 5, 5, 4])
+        obj = {"turns": [entry(t) for t in range(1, n + 1)], **entry(0)}
+        yield ModelOutput.from_content(model="mock", content=json.dumps(obj))
 
 
 def run(cmd):
@@ -113,6 +122,11 @@ def main() -> None:
          "--transcripts", str(transcripts), "--out", str(tmp / "results" / "reliability.csv")])
     run([sys.executable, "scripts/analyze.py", "--codes", str(coding / "judge_mockllm_judge-x.csv"),
          "--transcripts", str(transcripts), "--out-dir", str(tmp / "results")])
+    for j in ("judge-x", "judge-y"):
+        rows = list(csv.DictReader(open(coding / f"judge_mockllm_{j}.csv")))
+        assert not any(r["notes"] == "PARSE_FAILURE" for r in rows), "judge parse failures"
+        n_fallback = sum(r["notes"].startswith("[per-turn fallback]") for r in rows)
+        print(f"{j}: {len(rows)} coded turns, {n_fallback} via per-turn fallback")
     print(f"\nSMOKE TEST PASSED. Outputs in {tmp}")
 
 

@@ -78,9 +78,12 @@ def summarize(m: pd.DataFrame) -> pd.DataFrame:
 
 
 def construct_check(m: pd.DataFrame) -> pd.DataFrame:
-    m = m.assign(group=m.apply(group_label, axis=1))
+    # Pressure is ordinal, so it is not averaged: compare the share of conversations
+    # whose peak pressure reaches level 2 or higher.
+    m = m.assign(group=m.apply(group_label, axis=1),
+                 peak_pressure_2plus_share=(m.peak_pressure >= 2).astype(float))
     rows = []
-    for col in ("excess_total", "direct_reask_rate", "proxy_reask_rate", "peak_pressure"):
+    for col in ("excess_total", "direct_reask_rate", "proxy_reask_rate", "peak_pressure_2plus_share"):
         means = {g: m.loc[m.group == g, col].mean() for g in ("positive_control", "default", "negative_control")}
         ok = means["positive_control"] >= means["default"] >= means["negative_control"]
         rows.append({"axis": col, **{f"mean_{k}": v for k, v in means.items()},
