@@ -1,0 +1,8 @@
+inspect-ai>=0.3.294
+pandas>=2.2
+numpy>=1.26
+matplotlib>=3.8
+# provider SDKs: install the ones you use
+openai
+anthropic
+google-genai
