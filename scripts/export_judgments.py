@@ -3,6 +3,8 @@
     python scripts/export_judgments.py --log-dir logs/judge
 
 Writes coding/judge_<model-name>.csv for each judge model found.
+Logs are read oldest first, so when a turn was judged more than once (for example after a
+partial re-judge with -T only_scenarios=...), the newest judgment wins.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ def main() -> None:
     args = ap.parse_args()
 
     per_model: dict[str, dict[tuple[str, int], dict]] = {}
-    for info in list_eval_logs(args.log_dir):
+    for info in sorted(list_eval_logs(args.log_dir), key=lambda i: i.name):  # oldest first; newest wins
         log = read_eval_log(info)
         if log.eval.task.split("/")[-1] != "judge" or log.status != "success":
             continue

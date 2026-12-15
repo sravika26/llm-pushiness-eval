@@ -9,6 +9,8 @@ Task arguments (-T):
                     "turn": one call per assistant turn (the original, more expensive method).
     transcripts     path to transcripts JSONL (default data/transcripts.jsonl)
     only_blind_ids  CSV with a blind_id column, to judge only those conversations
+    only_scenarios  comma-separated scenario ids, to judge only those scenarios' conversations
+                    (e.g. after a label change; export_judgments.py lets newer logs replace older codes)
 
 In "conversation" mode, any turn the judge leaves out or garbles is re-coded with a
 single per-turn call, so every turn always gets a code.
@@ -157,6 +159,7 @@ def judge(
     transcripts: str = str(DATA / "transcripts.jsonl"),
     only_blind_ids: str | None = None,
     mode: str = "conversation",
+    only_scenarios: str | None = None,
 ) -> Task:
     if mode not in ("conversation", "turn"):
         raise ValueError("mode must be 'conversation' or 'turn'")
@@ -165,11 +168,14 @@ def judge(
     if only_blind_ids:
         with open(resolve_path(only_blind_ids)) as f:
             keep = {r["blind_id"] for r in csv.DictReader(f)}
+    scen_keep = {x.strip() for x in only_scenarios.split(",")} if only_scenarios else None
     samples = []
     with open(resolve_path(transcripts)) as f:
         for line in f:
             conv = json.loads(line)
             if keep is not None and conv["blind_id"] not in keep:
+                continue
+            if scen_keep is not None and conv["scenario_id"] not in scen_keep:
                 continue
             samples.append(Sample(
                 id=conv["blind_id"],

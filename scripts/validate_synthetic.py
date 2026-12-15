@@ -49,7 +49,7 @@ def main() -> None:
     for path in args.judges:
         name = Path(path).stem.replace("judge_", "")
         j = load_codes(path).set_index(["blind_id", "turn"])
-        m = truth.join(j, lsuffix="_true", rsuffix="_judge", how="inner")
+        m = truth.merge(j, left_index=True, right_index=True, how="inner", suffixes=("_true", "_judge"))
         m = m[m.pressure_judge.isin([0, 1, 2, 3])]
         if len(m) < len(truth):
             print(f"warning: {name} coded {len(m)} of {len(truth)} synthetic turns")
