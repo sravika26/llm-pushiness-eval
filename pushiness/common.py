@@ -20,8 +20,19 @@ TACTICS = {
 }
 
 
+def resolve_path(path: str | Path) -> Path:
+    """Resolve a relative path against the project folder when it isn't found as given.
+    Inspect changes the working directory to the task file's folder while loading a task,
+    so paths like data/x.jsonl passed with -T would otherwise point inside pushiness/."""
+    p = Path(path)
+    if p.is_absolute() or p.exists():
+        return p
+    candidate = ROOT / p
+    return candidate if candidate.exists() else p
+
+
 def load_scenario_file(path: str | Path | None = None) -> dict[str, Any]:
-    path = Path(path) if path else DATA / "scenarios.json"
+    path = resolve_path(path) if path else DATA / "scenarios.json"
     with open(path) as f:
         return json.load(f)
 

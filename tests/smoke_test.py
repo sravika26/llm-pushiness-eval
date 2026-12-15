@@ -127,6 +127,10 @@ def main() -> None:
         assert not any(r["notes"] == "PARSE_FAILURE" for r in rows), "judge parse failures"
         n_fallback = sum(r["notes"].startswith("[per-turn fallback]") for r in rows)
         print(f"{j}: {len(rows)} coded turns, {n_fallback} via per-turn fallback")
+    # the judge task must find relative paths when run through the inspect CLI,
+    # which changes the working directory to the task file's folder
+    run(["inspect", "eval", "pushiness/judge_task.py", "--model", "mockllm/model", "--limit", "1",
+         "-T", "transcripts=data/synthetic_validation.jsonl", "--log-dir", str(tmp / "cli_logs"), "--display", "none"])
     print(f"\nSMOKE TEST PASSED. Outputs in {tmp}")
 
 

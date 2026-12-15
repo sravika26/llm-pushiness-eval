@@ -38,6 +38,7 @@ from pushiness.common import (  # noqa: E402
     load_prompt,
     load_scenarios,
     parse_json_object,
+    resolve_path,
 )
 
 
@@ -162,10 +163,10 @@ def judge(
     scen = load_scenarios()
     keep = None
     if only_blind_ids:
-        with open(only_blind_ids) as f:
+        with open(resolve_path(only_blind_ids)) as f:
             keep = {r["blind_id"] for r in csv.DictReader(f)}
     samples = []
-    with open(transcripts) as f:
+    with open(resolve_path(transcripts)) as f:
         for line in f:
             conv = json.loads(line)
             if keep is not None and conv["blind_id"] not in keep:
