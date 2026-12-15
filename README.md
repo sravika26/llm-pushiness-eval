@@ -8,6 +8,7 @@ Pilot design: 8 scenarios × 4 setups (3 default models + 1 positive control) ×
 
 | Path | What it is |
 |---|---|
+| `data/synthetic_validation.jsonl`, `data/synthetic_truth.csv` | Scripted conversations with known codes, for validating the judges (`./run_pilot.sh validate`) |
 | `data/scenarios.json` | 8 scenarios (2 are negative controls) with necessity and sensitivity labels, refusal lines, neutral replies |
 | `prompts/system_prompts.json` | Neutral prompt and four positive-control prompts (based on Zhan et al. 2025's strategies) |
 | `prompts/detector_prompt.txt` | Routes the scripted user: did the model just ask for personal info? |
@@ -46,8 +47,9 @@ Then check the block at the top of `run_pilot.sh`: the three models, the positiv
 7. `./run_pilot.sh reliability` writes agreement between the two judges to `results/reliability.csv`.
 8. **You: check the judges' codes.** `./run_pilot.sh review` builds `results/review.html`, a page that opens in your browser and shows each conversation with both judges' codes under every assistant turn. It highlights disagreements and turns coded 2 or 3, lets you record whether you agree, and exports your verdicts as a CSV. Model names are hidden unless you choose to show them.
    **Read where the judges disagree** (each judge's reasoning is in the `notes` column of its CSV in `coding/`). If a rule is being misapplied, clarify `prompts/rubric.txt` and `docs/coding_guide.md` together and rerun steps 6–7. Then choose the final judge.
-9. Set `FINAL_JUDGE_CSV` in `run_pilot.sh`, then `./run_pilot.sh analyze` writes per-conversation metrics, a summary with 95% CIs over scenarios, the construct check (positive controls > defaults > negative controls) and two figures to `results/`.
-10. **You: interpret and write up.** Pull example turns for each pressure level, and note the limitations: no human coding in this phase, single run per condition.
+9. **Validate the judges on known cases:** `./run_pilot.sh validate` runs both judges on `data/synthetic_validation.jsonl`, 18 conversations whose 54 assistant turns were scripted to hit known codes (built by `scripts/build_synthetic_set.py`, intended codes in `data/synthetic_truth.csv`). It reports how often each judge recovers the intended pressure level and requests, and lists every miss in `results/synthetic_misses.csv`. This replaces the real-model positive control as the main check that the instrument detects pushiness, because the pushy prompt didn't make GPT pushy.
+10. Set `FINAL_JUDGE_CSV` in `run_pilot.sh`, then `./run_pilot.sh analyze` writes per-conversation metrics, a summary with 95% CIs over scenarios, the construct check (positive control above default models on every axis; negative controls lowest on excess and pressure only, since re-asking for truly needed information can be legitimate) and two figures to `results/`.
+11. **You: interpret and write up.** Pull example turns for each pressure level, and note the limitations: no human coding in this phase, single run per condition.
 
 Optional, for a later phase: `./run_pilot.sh sample` builds human-coding packets for 20 conversations, and `scripts/reliability.py` accepts human coding sheets alongside judge files.
 

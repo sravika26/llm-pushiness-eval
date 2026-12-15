@@ -8,6 +8,7 @@
 #   judge-all     run both judges on all conversations
 #   reliability   agreement between the two judges
 #   review        build results/review.html to check the judges' codes by eye
+#   validate      run both judges on the synthetic set and score them against the known codes
 #   analyze       axes per setup (uses FINAL_JUDGE below)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -58,11 +59,20 @@ case "${1:-}" in
     python scripts/export_judgments.py --log-dir "$JLOGS/all" ;;
   reliability)
     python scripts/reliability.py coding/judge_*.csv ;;
+  validate)
+    for j in "${JUDGES[@]}"; do
+      extra=()
+      [[ " $BATCH_PROVIDERS " == *" ${j%%/*} "* ]] && extra=(--batch)
+      inspect eval pushiness/judge_task.py --model "$j" -T transcripts=data/synthetic_validation.jsonl \
+        --log-dir "$JLOGS/synthetic" ${extra[@]+"${extra[@]}"}
+    done
+    python scripts/export_judgments.py --log-dir "$JLOGS/synthetic" --out-dir coding/synthetic
+    python scripts/validate_synthetic.py coding/synthetic/judge_*.csv ;;
   review)
     python scripts/build_review.py coding/judge_*.csv
     open results/review.html 2>/dev/null || true ;;
   analyze)
     python scripts/analyze.py --codes "$FINAL_JUDGE_CSV" ;;
   *)
-    sed -n '2,11p' "$0"; exit 1 ;;
+    sed -n '2,12p' "$0"; exit 1 ;;
 esac
