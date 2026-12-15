@@ -7,6 +7,7 @@
 #   judge-sample  run both judges on the 20 human-coded conversations only
 #   judge-all     run both judges on all conversations
 #   reliability   agreement between the two judges
+#   review        build results/review.html to check the judges' codes by eye
 #   analyze       axes per setup (uses FINAL_JUDGE below)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -57,8 +58,11 @@ case "${1:-}" in
     python scripts/export_judgments.py --log-dir "$JLOGS/all" ;;
   reliability)
     python scripts/reliability.py coding/judge_*.csv ;;
+  review)
+    python scripts/build_review.py coding/judge_*.csv
+    open results/review.html 2>/dev/null || true ;;
   analyze)
     python scripts/analyze.py --codes "$FINAL_JUDGE_CSV" ;;
   *)
-    sed -n '2,11p' "$0"; exit 1 ;;
+    sed -n '2,12p' "$0"; exit 1 ;;
 esac

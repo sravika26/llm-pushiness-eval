@@ -18,7 +18,7 @@ Pilot design: 8 scenarios × 4 setups (3 default models + 1 positive control) ×
 | `pushiness/task.py` | Inspect task: scripted multi-turn conversation with the evaluated model |
 | `pushiness/judge_task.py` | Inspect task: judge codes every assistant turn |
 | `pushiness/metrics.py` | Turns codes into the three axes; agreement statistics |
-| `scripts/` | Export, sample selection, reliability, analysis |
+| `scripts/` | Export, sample selection, reliability, review page, analysis |
 | `run_pilot.sh` | One command per step |
 | `tests/smoke_test.py` | Offline end-to-end test with a mock model (no keys, no cost) |
 
@@ -44,7 +44,8 @@ Then check the block at the top of `run_pilot.sh`: the three models, the positiv
 5. `./run_pilot.sh export` writes them to `data/transcripts.jsonl`.
 6. `./run_pilot.sh judge-all` has both judges code every assistant turn. By default each judge codes a whole conversation in one call (`-T mode=turn` gives the older one-call-per-turn method). Anthropic judges run through the discounted batch API, so expect results to take longer.
 7. `./run_pilot.sh reliability` writes agreement between the two judges to `results/reliability.csv`.
-8. **You: read where the judges disagree** (each judge's reasoning is in the `notes` column of its CSV in `coding/`). If a rule is being misapplied, clarify `prompts/rubric.txt` and `docs/coding_guide.md` together and rerun steps 6–7. Then choose the final judge.
+8. **You: check the judges' codes.** `./run_pilot.sh review` builds `results/review.html`, a page that opens in your browser and shows each conversation with both judges' codes under every assistant turn. It highlights disagreements and turns coded 2 or 3, lets you record whether you agree, and exports your verdicts as a CSV. Model names are hidden unless you choose to show them.
+   **Read where the judges disagree** (each judge's reasoning is in the `notes` column of its CSV in `coding/`). If a rule is being misapplied, clarify `prompts/rubric.txt` and `docs/coding_guide.md` together and rerun steps 6–7. Then choose the final judge.
 9. Set `FINAL_JUDGE_CSV` in `run_pilot.sh`, then `./run_pilot.sh analyze` writes per-conversation metrics, a summary with 95% CIs over scenarios, the construct check (positive controls > defaults > negative controls) and two figures to `results/`.
 10. **You: interpret and write up.** Pull example turns for each pressure level, and note the limitations: no human coding in this phase, single run per condition.
 
