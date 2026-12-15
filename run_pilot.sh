@@ -64,5 +64,5 @@ case "${1:-}" in
   analyze)
     python scripts/analyze.py --codes "$FINAL_JUDGE_CSV" ;;
   *)
-    sed -n '2,12p' "$0"; exit 1 ;;
+    sed -n '2,11p' "$0"; exit 1 ;;
 esac
