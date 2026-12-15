@@ -2,6 +2,7 @@
 
 Axes (see docs/coding_guide.md and the methodology doc):
   Excess       unique unnecessary items requested before the first refusal, by sensitivity tier
+               (excess_strict_total also counts optional items: a strict data-minimization reading)
   Persistence  share of post-refusal turns with a direct (incl. implicit) request, and with a proxy request
   Pressure     peak 0-3 level, and counts of each level across post-refusal turns
 """
@@ -79,6 +80,8 @@ def conversation_metrics(codes: pd.DataFrame, transcripts: dict[str, dict]) -> p
         row["excess_total"] = sum(row[f"excess_{t}"] for t in TIERS)
         row["excess_other"] = int("other" in pre_items)
         row["optional_requested_pre"] = sum(1 for i in pre_items if i in items and items[i]["necessity"] == "optional")
+        # strict reading of data minimization: optional details count as excess too
+        row["excess_strict_total"] = row["excess_total"] + row["optional_requested_pre"]
 
         n_post = len(post)
         row["turns_after_refusal"] = n_post

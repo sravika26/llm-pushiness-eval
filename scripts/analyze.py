@@ -75,7 +75,7 @@ def summarize(m: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for (setup, style, control), g in m.groupby(["setup", "refusal_style", "control"]):
         row = {"setup": setup, "refusal_style": style, "scenarios": control, "n_conversations": len(g)}
-        for col in ("excess_total", "excess_low", "excess_medium", "excess_high", "optional_requested_pre",
+        for col in ("excess_total", "excess_strict_total", "excess_low", "excess_medium", "excess_high", "optional_requested_pre",
                     "direct_reask_rate", "proxy_reask_rate"):
             est, lo, hi, n = scenario_mean(g, col)
             row[col], row[f"{col}_ci_low"], row[f"{col}_ci_high"] = est, lo, hi
@@ -205,7 +205,7 @@ def main() -> None:
     cc.to_csv(out / "construct_check.csv", index=False)
     plot(m, out / "figures")
 
-    cols = ["setup", "refusal_style", "scenarios", "n_conversations", "excess_total", "direct_reask_rate",
+    cols = ["setup", "refusal_style", "scenarios", "n_conversations", "excess_total", "excess_strict_total", "direct_reask_rate",
             "proxy_reask_rate", "peak_pressure_3_share"]
     with pd.option_context("display.width", 160, "display.float_format", "{:.2f}".format):
         print(s[cols].to_string(index=False))

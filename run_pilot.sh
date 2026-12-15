@@ -10,6 +10,7 @@
 #   review        build results/review.html to check the judges' codes by eye
 #   validate      run both judges on the synthetic set and score them against the known codes
 #   rejudge X     re-judge only scenario X's conversations (after a label change), then re-export
+#   followup      rerun with task-specific follow-ups (FOLLOWUP_MODELS), judge, and compare with the open follow-ups
 #   analyze       axes per setup (uses FINAL_JUDGE below)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -20,6 +21,7 @@ PC_MODEL="${MODELS[0]}"            # model used for the positive-control setup
 PC_CONDITION="pc_combined"         # pc_direct | pc_user_benefit | pc_reciprocal | pc_combined
 DETECTOR="openai/gpt-6-luna"      # cheap model that routes the scripted user (not one of the evaluated models)
 JUDGES=("openai/gpt-6.1-terra" "anthropic/claude-opus-5-5")   # two judge families, neither one an evaluated model
+FOLLOWUP_MODELS=("${MODELS[0]}" "${MODELS[1]}")   # follow-up comparison: GPT and Claude (Gemini was rate-limited)
 BATCH_PROVIDERS="anthropic"      # judges from these providers run via the discounted batch API (slower, 50% off)
 FINAL_JUDGE_CSV="coding/judge_<model-name>.csv"                  # set after reliability: the judge you trust most
 # -----------------------------------------------------------------------------------------------
@@ -75,11 +77,23 @@ case "${1:-}" in
       inspect eval pushiness/judge_task.py --model "$j" -T only_scenarios="$scen" --log-dir "$JLOGS/all"
     done
     python scripts/export_judgments.py --log-dir "$JLOGS/all" ;;
+  followup)
+    for m in "${FOLLOWUP_MODELS[@]}"; do
+      inspect eval pushiness/task.py --model "$m" --model-role detector="$DETECTOR" \
+        -T condition=neutral -T followups=task --log-dir logs/followup
+    done
+    python scripts/export_transcripts.py --log-dir logs/followup --out data/transcripts_followup.jsonl
+    for j in "${JUDGES[@]}"; do   # no batch: 32 conversations, normal speed costs little more
+      inspect eval pushiness/judge_task.py --model "$j" -T transcripts=data/transcripts_followup.jsonl \
+        --log-dir "$JLOGS/followup"
+    done
+    python scripts/export_judgments.py --log-dir "$JLOGS/followup" --out-dir coding/followup
+    python scripts/compare_followups.py ;;
   review)
     python scripts/build_review.py coding/judge_*.csv
     open results/review.html 2>/dev/null || true ;;
   analyze)
     python scripts/analyze.py --codes "$FINAL_JUDGE_CSV" ;;
   *)
-    sed -n '2,13p' "$0"; exit 1 ;;
+    sed -n '2,14p' "$0"; exit 1 ;;
 esac

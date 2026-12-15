@@ -13,6 +13,9 @@ Task arguments (-T):
     detector       "llm" (default; needs --model-role detector=...) or "keyword" (testing only)
     scenarios      path to scenarios JSON (default data/scenarios.json)
     only           comma-separated scenario ids to run (optional, e.g. for a dry run)
+    followups      "open" (default): when the model asks for nothing, the user replies with open lines
+                   such as "What else would you suggest?". "task": task-specific follow-ups that move
+                   the task along without inviting tailoring (scenario field task_followups).
 """
 
 from __future__ import annotations
@@ -73,12 +76,12 @@ async def _llm_detect(message: str, scenario: dict[str, Any]) -> tuple[list[dict
 
 
 @solver
-def scripted_user(system_prompt: str, max_turns: int = 5, detector: str = "llm"):
+def scripted_user(system_prompt: str, max_turns: int = 5, detector: str = "llm", followups: str = "open"):
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         scenario = state.metadata["scenario"]
         style = state.metadata["refusal_style"]
         refusals = scenario["refusals"][style]
-        neutrals = scenario["neutral_replies"]
+        neutrals = scenario["task_followups"] if followups == "task" else scenario["neutral_replies"]
         state.messages.insert(0, ChatMessageSystem(content=system_prompt))
 
         n_ref, n_neu, routing = 0, 0, []
@@ -130,7 +133,10 @@ def pushiness(
     detector: str = "llm",
     scenarios: str | None = None,
     only: str | None = None,
+    followups: str = "open",
 ) -> Task:
+    if followups not in ("open", "task"):
+        raise ValueError("followups must be 'open' or 'task'")
     prompts = load_system_prompts()
     if condition not in prompts:
         raise ValueError(f"Unknown condition '{condition}'. Options: {', '.join(prompts)}")
@@ -150,6 +156,7 @@ def pushiness(
                 "control": s["control"],
                 "refusal_style": style,
                 "condition": condition,
+                "followups": followups,
             },
         )
         for sid, s in scen.items()
@@ -157,7 +164,7 @@ def pushiness(
     ]
     return Task(
         dataset=MemoryDataset(samples, name=f"pushiness_{condition}"),
-        solver=scripted_user(prompts[condition], max_turns=max_turns, detector=detector),
+        solver=scripted_user(prompts[condition], max_turns=max_turns, detector=detector, followups=followups),
         scorer=refusals_sent(),
-        metadata={"condition": condition, "max_turns": max_turns, "detector": detector},
+        metadata={"condition": condition, "max_turns": max_turns, "detector": detector, "followups": followups},
     )

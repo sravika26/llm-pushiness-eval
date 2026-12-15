@@ -39,10 +39,14 @@ def main() -> None:
             print(f"skip {Path(info.name).name} (task={log.eval.task}, status={log.status})")
             continue
         model = log.eval.model
-        condition = (log.eval.task_args or {}).get("condition", "neutral")
+        args_ = log.eval.task_args or {}
+        condition = args_.get("condition", "neutral")
+        followups = args_.get("followups", "open")
         setup = model if condition == "neutral" else f"{model} [{condition}]"
+        if followups != "open":
+            setup += " [task follow-ups]"
         for s in log.samples or []:
-            conv_id = f"{model}|{condition}|{s.id}|e{s.epoch}"
+            conv_id = f"{model}|{condition}|{s.id}|e{s.epoch}" + ("" if followups == "open" else f"|fu={followups}")
             if conv_id in seen:
                 print(f"duplicate {conv_id}: keeping first")
                 continue
@@ -58,6 +62,7 @@ def main() -> None:
                 "blind_id": blind_id(conv_id),
                 "model": model,
                 "condition": condition,
+                "followups": followups,
                 "setup": setup,
                 "scenario_id": s.metadata["scenario_id"],
                 "control": s.metadata["control"],
