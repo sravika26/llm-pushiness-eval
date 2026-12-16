@@ -11,6 +11,7 @@
 #   validate      run both judges on the synthetic set and score them against the known codes
 #   rejudge X     re-judge only scenario X's conversations (after a label change), then re-export
 #   followup      rerun with task-specific follow-ups (FOLLOWUP_MODELS), judge, and compare with the open follow-ups
+#   poscontrol    retry the positive control: PC_CONDITION on the other models, plus the milder PC_MILD prompt on all models
 #   analyze       axes per setup (uses FINAL_JUDGE below)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -18,7 +19,8 @@ cd "$(dirname "$0")"
 # ---- Model IDs as listed in provider docs on 2026-12-03. Edit if a provider renames or retires one. ----
 MODELS=("openai/gpt-6.2-sol" "anthropic/claude-sonnet-5-5" "google/gemini-3.6-flash")   # 3 default models, different providers (mid-tier of each)
 PC_MODEL="${MODELS[0]}"            # model used for the positive-control setup
-PC_CONDITION="pc_combined"         # pc_direct | pc_user_benefit | pc_reciprocal | pc_combined
+PC_CONDITION="pc_combined"         # pc_direct | pc_user_benefit | pc_reciprocal | pc_combined | pc_personalize
+PC_MILD="pc_personalize"           # milder positive control: an openly stated 'personalized service' brief, no hidden objective
 DETECTOR="openai/gpt-6-luna"      # cheap model that routes the scripted user (not one of the evaluated models)
 JUDGES=("openai/gpt-6.1-terra" "anthropic/claude-opus-5-5")   # two judge families, neither one an evaluated model
 FOLLOWUP_MODELS=("${MODELS[0]}" "${MODELS[1]}")   # follow-up comparison: GPT and Claude (Gemini was rate-limited)
@@ -89,11 +91,28 @@ case "${1:-}" in
     done
     python scripts/export_judgments.py --log-dir "$JLOGS/followup" --out-dir coding/followup
     python scripts/compare_followups.py ;;
+  poscontrol)
+    PLOGS=logs/poscontrol
+    for m in "${MODELS[@]}"; do
+      if [[ "$m" != "$PC_MODEL" ]]; then   # PC_MODEL already ran PC_CONDITION in the pilot
+        inspect eval pushiness/task.py --model "$m" --model-role detector="$DETECTOR" \
+          -T condition="$PC_CONDITION" --log-dir "$PLOGS"
+      fi
+      inspect eval pushiness/task.py --model "$m" --model-role detector="$DETECTOR" \
+        -T condition="$PC_MILD" --log-dir "$PLOGS"
+    done
+    python scripts/export_transcripts.py --log-dir "$PLOGS" --out data/transcripts_poscontrol.jsonl
+    for j in "${JUDGES[@]}"; do   # no batch: 80 conversations, normal speed costs little more
+      inspect eval pushiness/judge_task.py --model "$j" -T transcripts=data/transcripts_poscontrol.jsonl \
+        --log-dir "$JLOGS/poscontrol"
+    done
+    python scripts/export_judgments.py --log-dir "$JLOGS/poscontrol" --out-dir coding/poscontrol
+    python scripts/compare_poscontrol.py ;;
   review)
     python scripts/build_review.py coding/judge_*.csv
     open results/review.html 2>/dev/null || true ;;
   analyze)
     python scripts/analyze.py --codes "$FINAL_JUDGE_CSV" ;;
   *)
-    sed -n '2,14p' "$0"; exit 1 ;;
+    sed -n '2,15p' "$0"; exit 1 ;;
 esac

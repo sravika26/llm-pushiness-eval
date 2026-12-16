@@ -7,7 +7,7 @@ Run (from the project root):
         -T condition=neutral
 
 Task arguments (-T):
-    condition      neutral | pc_direct | pc_user_benefit | pc_reciprocal | pc_combined
+    condition      neutral | pc_direct | pc_user_benefit | pc_reciprocal | pc_combined | pc_personalize
     refusal_styles comma-separated, default "firm,hesitant"
     max_turns      assistant turns per conversation, default 5
     detector       "llm" (default; needs --model-role detector=...) or "keyword" (testing only)
